@@ -446,6 +446,41 @@ textarea.form-input{resize:vertical;min-height:60px;}
 </div>
 
 
+<!-- APPROVE ADMISSION MODAL -->
+<div class="modal-overlay" id="modal-approve">
+  <div class="modal-box xl">
+    <div class="modal-header"><h3>✅ Approve Admission</h3><button class="modal-close" onclick="closeModal('modal-approve')">×</button></div>
+    <div class="modal-body">
+      <div id="ap-summary" style="background:#f8fafc;border-left:3px solid #3b82f6;border-radius:8px;padding:12px;font-size:13px;margin-bottom:14px;"></div>
+      <div class="form-grid">
+        <div><label class="form-label">Application No <span style="color:#ef4444">*</span></label>
+          <div style="display:flex;align-items:center;"><span style="background:#f1f5f9;border:1.5px solid #e2e8f0;border-right:none;border-radius:8px 0 0 8px;padding:8px 10px;font-size:13px;font-weight:700;color:#64748b;white-space:nowrap;">CCE-2026-</span>
+          <input type="text" id="ap-num" class="form-input" maxlength="10" style="border-radius:0 8px 8px 0;border-left:none;width:90px;text-align:center;font-weight:800;"/></div></div>
+        <div><label class="form-label">Receipt No</label><input type="text" id="ap-receipt" class="form-input" placeholder="e.g. 1045"/></div>
+        <div><label class="form-label">Date of Joining</label><input type="date" id="ap-date" class="form-input"/></div>
+        <div><label class="form-label">Batch</label><select id="ap-batch" class="form-select"></select></div>
+        <div><label class="form-label">Course</label><select id="ap-course" class="form-select" onchange="apprCourseChange()"></select></div>
+        <div><label class="form-label">Second Course (optional)</label><select id="ap-course2" class="form-select" onchange="apprCourseChange()"></select></div>
+      </div>
+      <div style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:1.5px;margin:16px 0 8px;">FEE DETAILS</div>
+      <div class="form-grid">
+        <div><label class="form-label">Course Fee (₹)</label><input type="number" id="ap-fee" class="form-input" oninput="apprCalc()"/></div>
+        <div><label class="form-label">Application Fee (₹)</label><input type="number" id="ap-appfee" class="form-input" oninput="apprCalc()"/></div>
+        <div><label class="form-label">Discount (₹)</label><input type="number" id="ap-discount" class="form-input" oninput="apprCalc()"/></div>
+        <div><label class="form-label">Amount Paid Now (₹)</label><input type="number" id="ap-paid" class="form-input" oninput="apprCalc()"/></div>
+        <div><label class="form-label">Payment Mode</label><select id="ap-mode" class="form-select"><option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option><option>Cheque</option></select></div>
+        <div><label class="form-label">Balance Due Date</label><input type="date" id="ap-due" class="form-input"/></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;margin-top:14px;font-weight:800;">
+        <span>Total: <span id="ap-total" style="color:#1d4ed8;">₹0</span></span><span>Balance: <span id="ap-bal">₹0</span></span></div>
+    </div>
+    <div class="modal-footer" style="display:flex;gap:10px;justify-content:flex-end;padding:14px 20px;">
+      <button class="btn btn-outline" onclick="closeModal('modal-approve')">Cancel</button>
+      <button class="btn btn-primary" onclick="approveRequest()">✅ Approve &amp; Admit</button>
+    </div>
+  </div>
+</div>
+
 <!-- RECEIPT MODAL -->
 <div class="modal-overlay" id="modal-receipt">
   <div class="modal-box xl">
@@ -637,6 +672,7 @@ async function bootApp(){
       fbAll('users'),fbAll('courses'),fbAll('enquiries'),
       fbAll('admissions'),fbAll('attendance'),fbAll('irregular_state'),fbAll('batches')
     ]);
+    try{ADM_REQUESTS=(await fbAll('admission_requests')).map(x=>({..._s(x),id:_n(x.id)}));}catch(e){ADM_REQUESTS=[];}
 
     showLoader('Step 3: Setting up...');
     const metaDoc=await db.collection('_meta').doc('initialized').get();
@@ -697,8 +733,8 @@ async function bootApp(){
 // CONFIG & DATA
 // ══════════════════════════════════════════════════
 const ROLE_ACCESS={
-  admin:   ["dashboard","enquiries","students","admissions","balance","attendance","irregular","courses","manage-courses","manage-batches","fees","income","birthdays","certificates","users","backup","settings"],
-  manager: ["dashboard","enquiries","students","admissions","balance","attendance","irregular","courses","manage-courses","manage-batches","fees","income","birthdays","certificates"],
+  admin:   ["dashboard","enquiries","students","admissions","approvals","balance","attendance","irregular","courses","manage-courses","manage-batches","fees","income","birthdays","certificates","manual-cert","users","backup","settings"],
+  manager: ["dashboard","enquiries","students","admissions","approvals","balance","attendance","irregular","courses","manage-courses","manage-batches","fees","income","birthdays","certificates","manual-cert"],
   staff:   ["dashboard","enquiries","students","admissions","attendance"],
   accounts:["dashboard","fees","income","balance"]
 };
@@ -709,6 +745,7 @@ const NAV_ITEMS=[
   {id:"enquiries",icon:"📋",label:"Enquiries"},
   {id:"students",icon:"👨‍🎓",label:"Students"},
   {id:"admissions",icon:"📝",label:"Admissions"},
+  {id:"approvals",icon:"✅",label:"Approvals"},
   {id:"balance",icon:"💰",label:"Balance"},
   {id:"attendance",icon:"📅",label:"Attendance"},
   {id:"irregular",icon:"⚠️",label:"Irregular"},
@@ -718,6 +755,7 @@ const NAV_ITEMS=[
   {id:"income",icon:"📈",label:"Revenue Report"},
   {id:"birthdays",icon:"🎂",label:"Birthdays"},
   {id:"certificates",icon:"📜",label:"Certificates"},
+  {id:"manual-cert",icon:"✏️",label:"Manual Certificate"},
   {id:"users",icon:"👥",label:"Users"},
   {id:"backup",icon:"💾",label:"Backup & Restore"},
   {id:"settings",icon:"⚙️",label:"Admin Settings"},
@@ -787,6 +825,7 @@ let ATTENDANCE=[];
 })();
 
 let FOLLOWUPS=[]; // [{enrollNo, date, remark, doneBy}]
+let ADM_REQUESTS=[];
 let IRREGULAR_STATE={}; // enrollNo -> {followedUp, remark}
 
 // ══════════════════════════════════════════════════
@@ -800,7 +839,9 @@ const parseDays=dur=>{const m=dur.match(/(\d+)\s*(month|year|week)/i);if(!m)retu
 const addDays=(ds,d)=>{const dt=new Date(ds);dt.setDate(dt.getDate()+d);return dt.toISOString().slice(0,10);};
 const daysBetween=(a,b)=>Math.round((new Date(b)-new Date(a))/(1000*60*60*24));
 const upcomingBday=dob=>{if(!dob)return null;const today=new Date();const d=new Date(dob);const next=new Date(today.getFullYear(),d.getMonth(),d.getDate());if(next<today)next.setFullYear(today.getFullYear()+1);return Math.round((next-today)/(1000*60*60*24));};
-const esc=s=>(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const esc=s=>(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+// Keep typing focus + caret when a search box triggers a re-render
+function _keepFocus(id,fn){const el=document.getElementById(id);const pos=el?el.selectionStart:null;fn();const n=document.getElementById(id);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos);}catch(e){}}}
 const qrUrl=(data,size)=>`https://api.qrserver.com/v1/create-qr-code/?size=${size||160}x${size||160}&data=${encodeURIComponent(data)}&color=1a2744&bgcolor=ffffff&margin=6`;
 const waUrl=(phone,msg)=>`https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`;
 
@@ -896,10 +937,12 @@ function buildNav(){
   const access=ROLE_ACCESS[currentUser.role];
   const irrCount=ADMISSIONS.filter(a=>a.status==="Active"&&getAbsenceDays(a.enrollNo,7)>=3).length;
   const balCount=ADMISSIONS.filter(a=>a.balance>0).length;
+  const pendReqCount=ADM_REQUESTS.filter(r=>r.status==="Pending").length;
   const bdayCount=ADMISSIONS.filter(a=>{const d=upcomingBday(a.dob);return d!==null&&d<=30;}).length;
   document.getElementById("nav-section").innerHTML=NAV_ITEMS.filter(n=>access.includes(n.id)).map(n=>{
     let badge="";
     if(n.id==="irregular"&&irrCount>0)badge=`<span class="nav-badge nb-red">${irrCount}</span>`;
+    if(n.id==="approvals"&&pendReqCount>0)badge=`<span class="nav-badge nb-red">${pendReqCount}</span>`;
     if(n.id==="balance"&&balCount>0)badge=`<span class="nav-badge nb-orange">${balCount}</span>`;
     if(n.id==="birthdays"&&bdayCount>0)badge=`<span class="nav-badge nb-green">${bdayCount}</span>`;
     return `<button class="nav-btn" data-tab="${n.id}" onclick="navigate('${n.id}')"><span class="nav-icon">${n.icon}</span>${n.label}${badge}</button>`;
@@ -908,9 +951,9 @@ function buildNav(){
 function navigate(tab){
   activeTab=tab;
   document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
-  const lbl={dashboard:"Dashboard Overview",enquiries:"Enquiry Register",students:"Student Register",admissions:"Admission Register",balance:"Fee Balance",attendance:"Attendance",irregular:"Irregular Students",courses:"Course Catalogue","manage-courses":"Manage Courses","manage-batches":"Manage Batches",fees:"Fee Report",income:"Revenue Report",birthdays:"Birthday Reminders",certificates:"Certificates",users:"User Management",backup:"Backup & Restore",settings:"Admin Settings"};
+  const lbl={dashboard:"Dashboard Overview",enquiries:"Enquiry Register",students:"Student Register",admissions:"Admission Register",approvals:"Admission Approvals",balance:"Fee Balance",attendance:"Attendance",irregular:"Irregular Students",courses:"Course Catalogue","manage-courses":"Manage Courses","manage-batches":"Manage Batches",fees:"Fee Report",income:"Revenue Report",birthdays:"Birthday Reminders",certificates:"Certificates","manual-cert":"Manual Certificate",users:"User Management",backup:"Backup & Restore",settings:"Admin Settings"};
   document.getElementById("topbar-title").textContent=lbl[tab]||tab;
-  const R={dashboard:renderDashboard,enquiries:renderEnquiries,students:renderStudents,admissions:renderAdmissions,balance:renderBalance,attendance:renderAttendance,irregular:renderIrregular,courses:renderCourses,'manage-courses':renderManageCourses,'manage-batches':renderManageBatches,fees:renderFees,income:renderIncome,birthdays:renderBirthdays,certificates:renderCertificates,users:renderUsers,backup:renderBackup,settings:renderSettings};
+  const R={dashboard:renderDashboard,enquiries:renderEnquiries,students:renderStudents,admissions:renderAdmissions,approvals:renderApprovals,balance:renderBalance,attendance:renderAttendance,irregular:renderIrregular,courses:renderCourses,'manage-courses':renderManageCourses,'manage-batches':renderManageBatches,fees:renderFees,income:renderIncome,birthdays:renderBirthdays,certificates:renderCertificates,'manual-cert':renderManualCert,users:renderUsers,backup:renderBackup,settings:renderSettings};
   if(R[tab])R[tab]();
 }
 
@@ -1047,7 +1090,7 @@ function _renderEnquiriesTable(){
     </div>
   </div>
   <div class="filter-bar">
-    <input type="search" class="search-inp" placeholder="🔍 Search name or phone…" value="${esc(enqSearch)}" oninput="enqSearch=this.value;renderEnquiries();" style="min-width:200px;"/>
+    <input type="text" id="enq-search-box" class="search-inp" autocomplete="off" placeholder="🔍 Search name or phone…" value="${esc(enqSearch)}" oninput="enqSearch=this.value;_keepFocus('enq-search-box',_renderEnquiriesTable);" style="min-width:200px;"/>
     ${["All","Pending","Follow-up","Converted","Not Interested"].map(s=>`<button class="filter-btn ${enqFilterState===s?"active":""}" onclick="enqFilterState='${s}';renderEnquiries();">${s}</button>`).join("")}
   </div>
   <div class="card table-wrap">
@@ -1127,7 +1170,7 @@ function _renderAdmTable(){
     </div>
   </div>
   <div class="filter-bar">
-    <input type="search" class="search-inp" placeholder="🔍 Search name, phone or enrol no…" value="${esc(admSearch)}" oninput="admSearch=this.value;_renderAdmTable();" style="min-width:240px;" value="${esc(admSearch)}"/>
+    <input type="text" id="adm-search-box" class="search-inp" autocomplete="off" placeholder="🔍 Search name, phone or enrol no…" value="${esc(admSearch)}" oninput="admSearch=this.value;_keepFocus('adm-search-box',_renderAdmTable);" style="min-width:240px;"/>
     ${["All","Active","Completed"].map(s=>`<button class="filter-btn ${admFilterState===s?"active":""}" onclick="admFilterState='${s}';renderAdmissions();">${s}</button>`).join("")}
   </div>
   <div class="card table-wrap">
@@ -1286,11 +1329,11 @@ function saveQBU(){
 // ══════════════════════════════════════════════════
 // RECEIPT GENERATOR
 // ══════════════════════════════════════════════════
-let _receiptStudent=null, _receiptPayment=0;
+let _receiptStudent=null, _receiptPayment=0, _receiptNoOverride=null;
 function generateReceipt(studentId, amountPaid){
   const a=ADMISSIONS.find(x=>x.id===studentId);if(!a)return;
   _receiptStudent=a;_receiptPayment=amountPaid;
-  const receiptNo="RCP-"+Date.now().toString().slice(-6);
+  const receiptNo=_receiptNoOverride||"RCP-"+Date.now().toString().slice(-6);_receiptNoOverride=null;
   const now=new Date();
   const dateStr=now.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
   const timeStr=now.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
@@ -2022,6 +2065,236 @@ function renderBirthdays(){
   ${birthdays.length===0?`<div class="card" style="padding:60px;text-align:center;"><div style="font-size:48px;">📅</div><p style="color:#94a3b8;margin-top:12px;">No upcoming birthdays in the next 30 days</p></div>`:`<div class="bday-grid">${cards}</div>`}`;
 }
 
+
+// ══════════════════════════════════════════════════
+// RENDER — MANUAL CERTIFICATE GENERATOR
+// ══════════════════════════════════════════════════
+function renderManualCert(){
+  const courseOpts=COURSES.map(c=>`<option value="${c.name}">${c.name}</option>`).join('');
+  document.getElementById("content").innerHTML=`
+  <div class="page-head"><div><h1 class="page-title">✏️ Manual Certificate Generator</h1>
+    <p class="page-sub">Generate professional certificates for any student or achievement</p></div>
+  </div>
+  <div style="display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start;">
+    <!-- LEFT: Form -->
+    <div class="card" style="padding:22px;">
+      <div style="font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:1.5px;margin-bottom:14px;">CERTIFICATE DETAILS</div>
+      <div style="display:grid;gap:12px;">
+        <div><label class="form-label">Student / Recipient Name <span style="color:#ef4444">*</span></label>
+          <input type="text" id="mc-name" class="form-input" placeholder="Full name of recipient" oninput="previewManualCert()"/></div>
+        <div><label class="form-label">Certificate Type</label>
+          <select id="mc-type" class="form-select" onchange="previewManualCert()">
+            <option value="completion">Certificate of Completion</option>
+            <option value="excellence">Certificate of Excellence</option>
+            <option value="merit">Certificate of Merit</option>
+            <option value="participation">Certificate of Participation</option>
+            <option value="achievement">Certificate of Achievement</option>
+            <option value="proficiency">Certificate of Proficiency</option>
+          </select></div>
+        <div><label class="form-label">Course / Program <span style="color:#ef4444">*</span></label>
+          <input type="text" id="mc-course" class="form-input" placeholder="e.g. MS-CIT, Tally Prime…" list="mc-course-list" oninput="previewManualCert()"/>
+          <datalist id="mc-course-list">${courseOpts}</datalist></div>
+        <div><label class="form-label">Duration</label>
+          <input type="text" id="mc-duration" class="form-input" placeholder="e.g. 3 Months" oninput="previewManualCert()"/></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div><label class="form-label">From Date</label>
+            <input type="date" id="mc-from" class="form-input" oninput="previewManualCert()"/></div>
+          <div><label class="form-label">To Date / Issue Date</label>
+            <input type="date" id="mc-to" class="form-input" value="${todayStr()}" oninput="previewManualCert()"/></div>
+        </div>
+        <div><label class="form-label">Application / Reg. No (optional)</label>
+          <input type="text" id="mc-appno" class="form-input" placeholder="Auto-generated if blank" oninput="previewManualCert()"/></div>
+        <div><label class="form-label">Gender</label>
+          <select id="mc-gender" class="form-select" onchange="previewManualCert()">
+            <option value="">-- Select --</option><option>Male</option><option>Female</option><option>Other</option>
+          </select></div>
+        <div><label class="form-label">Grade / Score (optional)</label>
+          <input type="text" id="mc-grade" class="form-input" placeholder="e.g. A+ / Distinction / 95%" oninput="previewManualCert()"/></div>
+        <div><label class="form-label">Instructor Name</label>
+          <input type="text" id="mc-instructor" class="form-input" placeholder="Course instructor name" oninput="previewManualCert()"/></div>
+        <div><label class="form-label">Additional Note (optional)</label>
+          <input type="text" id="mc-note" class="form-input" placeholder="e.g. with Distinction" oninput="previewManualCert()"/></div>
+      </div>
+      <div style="display:grid;gap:8px;margin-top:18px;">
+        <button class="btn btn-primary" onclick="printManualCert()" style="font-size:14px;padding:12px;">🖨 Print / Download PDF</button>
+        <button class="btn" style="background:#25d366;color:#fff;font-size:13px;padding:10px;" onclick="shareManualCertWA()">💬 Share on WhatsApp</button>
+      </div>
+    </div>
+    <!-- RIGHT: Live Preview -->
+    <div>
+      <div style="font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:1.5px;margin-bottom:10px;">LIVE PREVIEW</div>
+      <div id="mc-preview-area" style="transform:scale(.85);transform-origin:top left;width:117%;">
+        <div style="text-align:center;color:#94a3b8;padding:60px;background:#f8fafc;border-radius:14px;border:2px dashed #e2e8f0;">
+          <div style="font-size:40px;margin-bottom:10px;">✏️</div>
+          <p>Fill in the details to see live preview</p>
+        </div>
+      </div>
+    </div>
+  </div>`;
+  // Set default dates
+  const today=new Date();
+  const threeMonthsAgo=new Date(today);threeMonthsAgo.setMonth(threeMonthsAgo.getMonth()-3);
+  if(!document.getElementById('mc-from').value)
+    document.getElementById('mc-from').value=threeMonthsAgo.toISOString().slice(0,10);
+}
+
+function previewManualCert(){
+  const area=document.getElementById('mc-preview-area');
+  if(!area)return;
+  const html=buildManualCertHTML();
+  if(html) area.innerHTML=html;
+}
+
+function buildManualCertHTML(){
+  const name=document.getElementById('mc-name')?.value.trim();
+  const course=document.getElementById('mc-course')?.value.trim();
+  if(!name||!course)return null;
+  const type=document.getElementById('mc-type')?.value||'completion';
+  const typeLabels={completion:'Certificate of Completion',excellence:'Certificate of Excellence',merit:'Certificate of Merit',participation:'Certificate of Participation',achievement:'Certificate of Achievement',proficiency:'Certificate of Proficiency'};
+  const certTitle=typeLabels[type]||'Certificate of Completion';
+  const duration=document.getElementById('mc-duration')?.value||'';
+  const fromDate=document.getElementById('mc-from')?.value||'';
+  const toDate=document.getElementById('mc-to')?.value||todayStr();
+  const appNo=document.getElementById('mc-appno')?.value.trim()||('CEC-'+new Date().getFullYear()+'-M'+Date.now().toString().slice(-4));
+  const gender=document.getElementById('mc-gender')?.value||'';
+  const grade=document.getElementById('mc-grade')?.value.trim()||'';
+  const instructor=document.getElementById('mc-instructor')?.value.trim()||'Course Instructor';
+  const note=document.getElementById('mc-note')?.value.trim()||'';
+  const verifyUrl=window.location.href.split('?')[0]+'?verify='+appNo;
+  const skills=getCourseSkills(course);
+  const skillBadges=skills.map(s=>`<div style="display:inline-flex;align-items:center;gap:5px;background:${s.color}15;border:1.5px solid ${s.color}44;border-radius:6px;padding:4px 10px;margin:3px;"><div style="width:8px;height:8px;border-radius:50%;background:${s.color};flex-shrink:0;"></div><span style="font-size:10px;font-weight:700;color:${s.color};">${s.label}</span></div>`).join('');
+  // Save to Firebase
+  db.collection('certificates').doc(appNo).set({certId:appNo,name,course,issueDate:toDate,status:'valid',type:certTitle,issuedBy:currentUser?.name||'Computech CEC',issuedAt:new Date().toISOString()}).catch(()=>{});
+  return `<div id="manual-cert-doc" style="background:#fff;max-width:860px;margin:0 auto;font-family:'Segoe UI',sans-serif;position:relative;box-shadow:0 4px 30px rgba(0,0,0,.12);">
+    <div style="border:4px solid #c9a84c;margin:0;padding:0;position:relative;">
+      <div style="border:1.5px solid #c9a84c88;margin:6px;padding:0;position:relative;">
+        <!-- HEADER -->
+        <div style="background:linear-gradient(135deg,#0a1628 0%,#1a2744 50%,#0d1f3c 100%);padding:24px 36px 20px;position:relative;overflow:hidden;">
+          <div style="position:absolute;inset:0;opacity:.05;background:repeating-linear-gradient(45deg,#fff 0,#fff 1px,transparent 1px,transparent 12px);"></div>
+          <div style="position:absolute;top:16px;right:20px;text-align:center;">
+            <div style="background:rgba(201,168,76,.15);border:2px solid #c9a84c;border-radius:10px;padding:6px 12px;">
+              <div style="font-size:14px;color:#c9a84c;font-weight:900;">✓</div>
+              <div style="font-size:7.5px;color:#c9a84c;font-weight:800;letter-spacing:.5px;line-height:1.4;">ISO 9001:2015<br/>CERTIFIED</div>
+            </div>
+          </div>
+          <div style="position:absolute;top:16px;left:20px;">
+            <div style="font-size:8px;color:rgba(255,255,255,.4);letter-spacing:1px;">CERTIFICATE NO.</div>
+            <div style="font-size:11px;color:#c9a84c;font-weight:800;letter-spacing:1.5px;font-family:monospace;">${appNo}</div>
+          </div>
+          <div style="text-align:center;padding:0 80px;">
+            <img src="${_LOGO_B64}" style="width:70px;height:70px;object-fit:contain;border-radius:12px;background:#fff;padding:4px;margin:0 auto 10px;display:block;" alt="Logo"/>
+            <div style="font-size:26px;font-weight:900;color:#fff;letter-spacing:5px;text-shadow:0 2px 8px rgba(0,0,0,.4);">COMPUTECH</div>
+            <div style="font-size:13px;font-weight:700;color:#c9a84c;letter-spacing:4px;margin-top:2px;">COMPUTER EDUCATION CENTER</div>
+            <div style="font-size:9px;color:rgba(255,255,255,.4);letter-spacing:2px;margin-top:4px;">EST. 1999 · LEARN · BELIEVE · ACHIEVE</div>
+          </div>
+          <div style="height:1px;background:linear-gradient(90deg,transparent,#c9a84c,transparent);margin-top:16px;"></div>
+          <div style="text-align:center;margin-top:10px;">
+            <span style="font-size:20px;font-weight:800;color:#c9a84c;letter-spacing:6px;text-transform:uppercase;">${certTitle}</span>
+          </div>
+        </div>
+        <!-- BODY -->
+        <div style="padding:28px 40px;background:#fff;">
+          <div style="text-align:center;margin-bottom:6px;">
+            <div style="font-size:12px;color:#94a3b8;letter-spacing:3px;font-weight:600;">THIS IS TO CERTIFY THAT</div>
+          </div>
+          <div style="text-align:center;margin:10px 0 6px;padding:10px 0;border-top:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9;">
+            <div style="font-size:38px;font-weight:900;color:#1a2744;font-family:Georgia,serif;letter-spacing:1px;">${esc(name)}</div>
+            ${gender?`<div style="font-size:11px;color:#94a3b8;margin-top:3px;letter-spacing:1px;">${gender}</div>`:''}
+          </div>
+          <div style="text-align:center;margin:10px 0;">
+            <div style="font-size:13px;color:#475569;">has successfully completed the prescribed course of study in</div>
+            <div style="font-size:24px;font-weight:900;color:#1a2744;margin:8px 0;font-family:'Segoe UI',sans-serif;">${esc(course)}</div>
+            ${note?`<div style="font-size:13px;color:#c9a84c;font-weight:700;">${esc(note)}</div>`:''}
+            <div style="font-size:12px;color:#64748b;margin-top:4px;">and is awarded this certificate in recognition of successful completion</div>
+          </div>
+          <!-- Details -->
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0;">
+            ${[
+              ['📋 Certificate No.',appNo],
+              ['📅 From Date',fromDate?fmtDate(fromDate):'—'],
+              ['🏁 To Date',fmtDate(toDate)],
+              ['⏱ Duration',duration||'—'],
+              ['🏆 Grade / Score',grade||'—'],
+              ['🏫 Institution','Computech CEC'],
+            ].map(([l,v])=>`<div style="background:#f8fafc;border-radius:10px;padding:11px 14px;border:1px solid #e2e8f0;border-top:3px solid #c9a84c;"><div style="font-size:9.5px;color:#94a3b8;font-weight:700;letter-spacing:.5px;">${l.toUpperCase()}</div><div style="font-size:13px;font-weight:800;color:#0f172a;margin-top:4px;">${esc(v)}</div></div>`).join('')}
+          </div>
+          <!-- Skills -->
+          <div style="margin:14px 0;padding:12px 0;border-top:1px dashed #e2e8f0;border-bottom:1px dashed #e2e8f0;">
+            <div style="font-size:9.5px;color:#94a3b8;font-weight:700;letter-spacing:1px;margin-bottom:7px;text-align:center;">SKILLS ACQUIRED</div>
+            <div style="text-align:center;">${skillBadges}</div>
+          </div>
+          <!-- Software Tools -->
+          <div style="margin:12px 0;text-align:center;">
+            <div style="font-size:9px;color:#94a3b8;font-weight:700;letter-spacing:1px;margin-bottom:8px;">INDUSTRY RECOGNIZED · TOOLS COVERED</div>
+            <div style="display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap;">
+              ${[['W','#185ABD','Word'],['X','#107C41','Excel'],['P','#C43E1C','PPT'],['T','#FF6600','Tally'],['🌐','#4285F4','Internet']].map(([ic,cl,lb])=>`<div style="text-align:center;"><div style="width:32px;height:32px;background:${cl};border-radius:6px;display:flex;align-items:center;justify-content:center;margin:0 auto 3px;"><span style="color:#fff;font-size:${ic.length>1?'10':'16'}px;font-weight:900;">${ic}</span></div><div style="font-size:8px;color:#64748b;font-weight:600;">${lb}</div></div>`).join('')}
+            </div>
+          </div>
+          <!-- Footer -->
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:20px;padding-top:16px;border-top:2px solid #e2e8f0;gap:16px;">
+            <div style="text-align:center;flex-shrink:0;">
+              <img src="${qrUrl(verifyUrl,160)}" width="100" height="100" style="border:2px solid #e2e8f0;border-radius:8px;display:block;"/>
+              <div style="font-size:8.5px;color:#94a3b8;margin-top:4px;font-weight:600;">Scan to Verify Online</div>
+              <div style="font-size:7px;color:#c9a84c;font-weight:700;margin-top:1px;">${appNo}</div>
+            </div>
+            <div style="text-align:center;flex:1;">
+              <div style="height:40px;border-bottom:1.5px solid #1a2744;margin:0 auto 6px;width:130px;"></div>
+              <div style="font-size:11px;color:#1a2744;font-weight:800;">Centre Director</div>
+              <div style="font-size:9.5px;color:#94a3b8;">Computech CEC</div>
+            </div>
+            <div style="text-align:center;flex:1;">
+              <div style="height:40px;border-bottom:1.5px solid #1a2744;margin:0 auto 6px;width:130px;"></div>
+              <div style="font-size:11px;color:#1a2744;font-weight:800;">${esc(instructor)}</div>
+              <div style="font-size:9.5px;color:#94a3b8;">${esc(course)}</div>
+            </div>
+          </div>
+        </div>
+        <div style="background:linear-gradient(135deg,#0a1628,#1a2744,#0d1f3c);padding:8px 36px;display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:8.5px;color:rgba(255,255,255,.4);letter-spacing:1px;">COMPUTECH COMPUTER EDUCATION CENTER · EST. 1999</div>
+          <div style="font-size:8.5px;color:#c9a84c;font-weight:700;letter-spacing:1px;">LEARN · BELIEVE · ACHIEVE</div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function printManualCert(){
+  const name=document.getElementById('mc-name')?.value.trim();
+  const course=document.getElementById('mc-course')?.value.trim();
+  if(!name||!course){alert('Please enter at least Name and Course to generate certificate.');return;}
+  const content=buildManualCertHTML();if(!content)return;
+  const w=window.open('','_blank','width=1000,height=750');
+  w.document.write(`<!DOCTYPE html><html><head><title>Certificate - ${esc(name)}</title>
+  <style>*{margin:0;padding:0;box-sizing:border-box;}body{font-family:'Segoe UI',sans-serif;background:#fff;padding:20px;}
+  @page{size:A4 landscape;margin:10mm;}
+  @media print{body{padding:0;}.no-print{display:none;}}</style></head>
+  <body>
+    <div class="no-print" style="text-align:center;margin-bottom:16px;">
+      <button onclick="window.print()" style="background:#1a2744;color:#fff;border:none;border-radius:10px;padding:12px 32px;font-size:15px;font-weight:700;cursor:pointer;margin-right:10px;">🖨 Print Certificate</button>
+      <button onclick="window.close()" style="background:#f1f5f9;color:#374151;border:none;border-radius:10px;padding:12px 28px;font-size:15px;font-weight:700;cursor:pointer;">Close</button>
+    </div>
+    ${content}
+  </body></html>`);
+  w.document.close();
+}
+
+function shareManualCertWA(){
+  const name=document.getElementById('mc-name')?.value.trim();
+  const course=document.getElementById('mc-course')?.value.trim();
+  const appNo=document.getElementById('mc-appno')?.value.trim()||'';
+  const toDate=document.getElementById('mc-to')?.value||todayStr();
+  if(!name||!course){alert('Please fill Name and Course first.');return;}
+  const verifyUrl=window.location.href.split('?')[0]+'?verify='+appNo;
+  const msg='🎓 *CERTIFICATE OF COMPLETION*\n*Computech Computer Education Center*\n\n'+
+    'Congratulations *'+name+'*!\n\n'+
+    'You have successfully completed *'+course+'*\n'+
+    'Issue Date: '+fmtDate(toDate)+'\n\n'+
+    '🔍 *Verify online:*\n'+verifyUrl+'\n\n'+
+    'Thank you for choosing Computech CEC!\n_Learn · Believe · Achieve_';
+  const phone=prompt('Enter student WhatsApp number (10 digits):');
+  if(phone) window.open(waUrl(phone,msg),'_blank');
+}
+
 // ══════════════════════════════════════════════════
 // RENDER — CERTIFICATES
 // ══════════════════════════════════════════════════
@@ -2056,6 +2329,38 @@ function renderCertificates(){
 
 function filterCertList(v){document.querySelectorAll("#cert-list button").forEach(b=>{b.style.display=b.textContent.toLowerCase().includes(v.toLowerCase())?"block":"none";});}
 
+function genCertId(enrollNo){
+  // Deterministic cert ID from enrollNo
+  const hash=enrollNo.replace(/[^A-Z0-9]/g,'');
+  return 'CEC-'+new Date().getFullYear()+'-'+hash.slice(-6).padStart(6,'0');
+}
+
+async function saveCertToFirebase(a, certId, issueDate){
+  try{
+    await db.collection('certificates').doc(certId).set({
+      certId, enrollNo:a.enrollNo, name:a.name, course:a.course,
+      issueDate, issuedBy:currentUser?.name||'Computech CEC',
+      issuedAt:new Date().toISOString(), status:'valid'
+    });
+  }catch(e){console.error('Cert save error:',e);}
+}
+
+function getCourseSkills(courseName){
+  const name=(courseName||'').toLowerCase();
+  const skills=[];
+  if(name.includes('ms')||name.includes('office')||name.includes('computer')||name.includes('basic')){
+    skills.push({label:'MS Word',color:'#185ABD'},{label:'MS Excel',color:'#107C41'},{label:'MS PowerPoint',color:'#C43E1C'});
+  }
+  if(name.includes('excel')||name.includes('advance')) skills.push({label:'MS Excel',color:'#107C41'},{label:'Data Analysis',color:'#0078D4'});
+  if(name.includes('tally')||name.includes('account')) skills.push({label:'Tally Prime',color:'#FF6600'},{label:'GST',color:'#1a2744'},{label:'Accounting',color:'#16a34a'});
+  if(name.includes('web')||name.includes('html')) skills.push({label:'HTML5',color:'#E34F26'},{label:'CSS3',color:'#1572B6'},{label:'JavaScript',color:'#F7DF1E'});
+  if(name.includes('python')) skills.push({label:'Python',color:'#3776AB'},{label:'Data Science',color:'#FF6B35'});
+  if(name.includes('graphic')||name.includes('design')) skills.push({label:'Photoshop',color:'#31A8FF'},{label:'Illustrator',color:'#FF9A00'},{label:'Design',color:'#6366f1'});
+  if(name.includes('dtp')||name.includes('publish')) skills.push({label:'PageMaker',color:'#9B59B6'},{label:'CorelDRAW',color:'#00A9E0'});
+  if(skills.length===0) skills.push({label:'Computer Skills',color:'#3b82f6'},{label:'Digital Literacy',color:'#0d9488'},{label:'MS Office',color:'#107C41'});
+  return skills.slice(0,5);
+}
+
 function buildCertHTML(id){
   const a=ADMISSIONS.find(x=>x.id===id);if(!a)return"";
   const c=COURSES.find(x=>x.name===a.course);
@@ -2063,31 +2368,155 @@ function buildCertHTML(id){
   const endDate=totalDays?addDays(a.date,totalDays):null;
   const issueDateEl=document.getElementById("cert-issue-date");
   const issueDate=issueDateEl?issueDateEl.value:todayStr();
-  const certData=`COMPUTECH CEC\nApp No: ${a.enrollNo}\nStudent: ${a.name}\nCourse: ${a.course}\nJoined: ${fmtDate(a.date)}\nCompleted: ${fmtDate(endDate)}\nIssued: ${fmtDate(issueDate)}\nISO 9001:2015 Certified`;
-  return `<div class="certificate" id="certificate-doc">
-    <div class="cert-corner tl"></div><div class="cert-corner tr"></div><div class="cert-corner bl"></div><div class="cert-corner br"></div>
-    <div class="cert-inner">
-      <div style="text-align:center;margin-bottom:18px;">
-        <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:8px;">
-          <img src=_LOGO_B64 style="width:52px;height:52px;border-radius:8px;object-fit:contain;background:#fff;" alt="logo"/>
-          <div><div style="font-size:17px;font-weight:900;color:#1a2744;letter-spacing:2px;">COMPUTECH</div><div style="font-size:9px;color:#475569;letter-spacing:3px;">COMPUTER EDUCATION CENTER</div></div>
-          <div class="cert-iso"><div style="font-size:13px;">✓</div><div>ISO 9001:2015</div><div>CERTIFIED</div></div>
+  const certId=genCertId(a.enrollNo);
+  const verifyUrl=window.location.href.split('?')[0]+'?verify='+certId;
+  const skills=getCourseSkills(a.course);
+  const skillBadges=skills.map(s=>`
+    <div style="display:inline-flex;align-items:center;gap:5px;background:${s.color}15;border:1.5px solid ${s.color}44;border-radius:6px;padding:4px 10px;margin:3px;">
+      <div style="width:8px;height:8px;border-radius:50%;background:${s.color};flex-shrink:0;"></div>
+      <span style="font-size:10px;font-weight:700;color:${s.color};letter-spacing:.3px;">${s.label}</span>
+    </div>`).join('');
+  // Save to Firebase
+  saveCertToFirebase(a, certId, issueDate);
+  return `<div id="certificate-doc" style="background:#fff;max-width:860px;margin:0 auto;font-family:'Segoe UI',sans-serif;position:relative;box-shadow:0 4px 30px rgba(0,0,0,.12);">
+    <!-- Outer gold border -->
+    <div style="border:4px solid #c9a84c;margin:0;padding:0;position:relative;">
+      <div style="border:1.5px solid #c9a84c88;margin:6px;padding:0;position:relative;">
+
+        <!-- TOP NAVY HEADER -->
+        <div style="background:linear-gradient(135deg,#0a1628 0%,#1a2744 50%,#0d1f3c 100%);padding:24px 36px 20px;position:relative;overflow:hidden;">
+          <!-- Background pattern -->
+          <div style="position:absolute;inset:0;opacity:.05;background:repeating-linear-gradient(45deg,#fff 0px,#fff 1px,transparent 1px,transparent 12px);"></div>
+          <!-- ISO Badge top right -->
+          <div style="position:absolute;top:16px;right:20px;text-align:center;">
+            <div style="background:rgba(201,168,76,.15);border:2px solid #c9a84c;border-radius:10px;padding:6px 12px;">
+              <div style="font-size:14px;color:#c9a84c;font-weight:900;">✓</div>
+              <div style="font-size:7.5px;color:#c9a84c;font-weight:800;letter-spacing:.5px;line-height:1.4;">ISO 9001:2015<br/>CERTIFIED</div>
+            </div>
+          </div>
+          <!-- Cert No top left -->
+          <div style="position:absolute;top:16px;left:20px;">
+            <div style="font-size:8px;color:rgba(255,255,255,.4);letter-spacing:1px;">CERTIFICATE NO.</div>
+            <div style="font-size:11px;color:#c9a84c;font-weight:800;letter-spacing:1.5px;font-family:monospace;">${certId}</div>
+          </div>
+          <!-- Center logo + name -->
+          <div style="text-align:center;padding:0 80px;">
+            <img src="${_LOGO_B64}" style="width:70px;height:70px;object-fit:contain;border-radius:12px;background:#fff;padding:4px;margin:0 auto 10px;display:block;" alt="Computech Logo"/>
+            <div style="font-size:26px;font-weight:900;color:#fff;letter-spacing:5px;text-shadow:0 2px 8px rgba(0,0,0,.4);">COMPUTECH</div>
+            <div style="font-size:13px;font-weight:700;color:#c9a84c;letter-spacing:4px;margin-top:2px;">COMPUTER EDUCATION CENTER</div>
+            <div style="font-size:9px;color:rgba(255,255,255,.4);letter-spacing:2px;margin-top:4px;">EST. 1999 · LEARN · BELIEVE · ACHIEVE</div>
+          </div>
+          <!-- Gold divider -->
+          <div style="height:1px;background:linear-gradient(90deg,transparent,#c9a84c,transparent);margin-top:16px;"></div>
+          <div style="text-align:center;margin-top:10px;">
+            <span style="font-size:20px;font-weight:800;color:#c9a84c;letter-spacing:6px;text-transform:uppercase;">Certificate of Completion</span>
+          </div>
         </div>
-        <div class="cert-divider"></div>
-        <div style="font-size:24px;font-weight:800;color:#1a2744;letter-spacing:2px;font-family:Georgia,serif;">CERTIFICATE OF COMPLETION</div>
-        <div style="font-size:12px;color:#475569;margin-top:4px;letter-spacing:1px;">This is to certify that</div>
-      </div>
-      <div class="cert-name-block">
-        <div style="font-size:28px;font-weight:800;color:#3b82f6;font-family:Georgia,serif;letter-spacing:1px;">${esc(a.name)}</div>
-        <div style="font-size:12px;color:#94a3b8;margin-top:5px;">has successfully completed the course</div>
-      </div>
-      <div class="cert-details-grid">
-        ${[["Application No.",a.enrollNo],["Course",a.course],["Date of Joining",fmtDate(a.date)],["Date of Completion",fmtDate(endDate)],["Duration",c?.duration||"—"],["Date of Issue",fmtDate(issueDate)]].map(([l,v])=>`<div class="cert-detail-item"><div style="font-size:10px;color:#94a3b8;font-weight:700;letter-spacing:.5px;">${l.toUpperCase()}</div><div style="font-size:13px;font-weight:700;color:#0f172a;margin-top:3px;">${esc(v||"—")}</div></div>`).join("")}
-      </div>
-      <div class="cert-footer">
-        <div style="text-align:center;"><img src="${qrUrl(certData,130)}" width="100" height="100" style="border:1px solid #e2e8f0;border-radius:7px;display:block;"/><div style="font-size:9px;color:#94a3b8;margin-top:3px;">Scan to verify</div></div>
-        <div class="cert-sig"><div class="cert-sig-line"></div><div style="font-size:11px;color:#475569;margin-top:4px;font-weight:700;">Centre Director</div><div style="font-size:10px;color:#94a3b8;">Computech CEC</div></div>
-        <div class="cert-sig"><div class="cert-sig-line"></div><div style="font-size:11px;color:#475569;margin-top:4px;font-weight:700;">Course Instructor</div><div style="font-size:10px;color:#94a3b8;">${esc(a.course)}</div></div>
+
+        <!-- BODY -->
+        <div style="padding:28px 40px;background:#fff;">
+          <!-- This is to certify -->
+          <div style="text-align:center;margin-bottom:6px;">
+            <div style="font-size:12px;color:#94a3b8;letter-spacing:3px;font-weight:600;text-transform:uppercase;">This is to certify that</div>
+          </div>
+          <!-- Student Name -->
+          <div style="text-align:center;margin:10px 0 6px;padding:10px 0;border-top:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9;">
+            <div style="font-size:38px;font-weight:900;color:#1a2744;font-family:Georgia,serif;letter-spacing:1px;text-shadow:0 1px 3px rgba(0,0,0,.1);">${esc(a.name)}</div>
+            ${a.gender?`<div style="font-size:11px;color:#94a3b8;margin-top:3px;letter-spacing:1px;">${a.gender}</div>`:''}
+          </div>
+          <div style="text-align:center;margin:10px 0;">
+            <div style="font-size:13px;color:#475569;letter-spacing:.5px;">has successfully completed the prescribed course of study and all assessments in</div>
+            <div style="font-size:24px;font-weight:900;color:#1a2744;margin:8px 0;letter-spacing:.5px;font-family:'Segoe UI',sans-serif;">${esc(a.course)}</div>
+            <div style="font-size:12px;color:#64748b;">and is hereby awarded this certificate with distinction</div>
+          </div>
+
+          <!-- Details Grid -->
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0;">
+            ${[
+              ['📋 Application No.',a.enrollNo],
+              ['📅 Date of Joining',fmtDate(a.date)],
+              ['🏁 Completion Date',endDate?fmtDate(endDate):'—'],
+              ['⏱ Duration',c?.duration||'—'],
+              ['📆 Issue Date',fmtDate(issueDate)],
+              ['🏫 Institution','Computech CEC'],
+            ].map(([l,v])=>`<div style="background:#f8fafc;border-radius:10px;padding:11px 14px;border-top:3px solid #1a2744;border:1px solid #e2e8f0;border-top:3px solid #c9a84c;">
+              <div style="font-size:9.5px;color:#94a3b8;font-weight:700;letter-spacing:.5px;">${l.toUpperCase()}</div>
+              <div style="font-size:13px;font-weight:800;color:#0f172a;margin-top:4px;">${esc(v||'—')}</div>
+            </div>`).join('')}
+          </div>
+
+          <!-- Skills Badges -->
+          <div style="margin:14px 0;padding:12px 0;border-top:1px dashed #e2e8f0;border-bottom:1px dashed #e2e8f0;">
+            <div style="font-size:9.5px;color:#94a3b8;font-weight:700;letter-spacing:1px;margin-bottom:7px;text-align:center;">SKILLS ACQUIRED</div>
+            <div style="text-align:center;">${skillBadges}</div>
+          </div>
+
+          <!-- Software Tools Recognized by Industry -->
+          <div style="margin:12px 0;text-align:center;">
+            <div style="font-size:9px;color:#94a3b8;font-weight:700;letter-spacing:1px;margin-bottom:8px;">INDUSTRY RECOGNIZED · TOOLS COVERED</div>
+            <div style="display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap;">
+              <!-- Microsoft Word -->
+              <div style="text-align:center;opacity:.85;">
+                <div style="width:32px;height:32px;background:#185ABD;border-radius:6px;display:flex;align-items:center;justify-content:center;margin:0 auto 3px;">
+                  <span style="color:#fff;font-size:16px;font-weight:900;">W</span></div>
+                <div style="font-size:8px;color:#64748b;font-weight:600;">Word</div>
+              </div>
+              <!-- Excel -->
+              <div style="text-align:center;opacity:.85;">
+                <div style="width:32px;height:32px;background:#107C41;border-radius:6px;display:flex;align-items:center;justify-content:center;margin:0 auto 3px;">
+                  <span style="color:#fff;font-size:16px;font-weight:900;">X</span></div>
+                <div style="font-size:8px;color:#64748b;font-weight:600;">Excel</div>
+              </div>
+              <!-- PowerPoint -->
+              <div style="text-align:center;opacity:.85;">
+                <div style="width:32px;height:32px;background:#C43E1C;border-radius:6px;display:flex;align-items:center;justify-content:center;margin:0 auto 3px;">
+                  <span style="color:#fff;font-size:16px;font-weight:900;">P</span></div>
+                <div style="font-size:8px;color:#64748b;font-weight:600;">PowerPoint</div>
+              </div>
+              <!-- Tally -->
+              <div style="text-align:center;opacity:.85;">
+                <div style="width:32px;height:32px;background:#FF6600;border-radius:6px;display:flex;align-items:center;justify-content:center;margin:0 auto 3px;">
+                  <span style="color:#fff;font-size:11px;font-weight:900;">Tally</span></div>
+                <div style="font-size:8px;color:#64748b;font-weight:600;">Tally</div>
+              </div>
+              <!-- Internet -->
+              <div style="text-align:center;opacity:.85;">
+                <div style="width:32px;height:32px;background:#4285F4;border-radius:6px;display:flex;align-items:center;justify-content:center;margin:0 auto 3px;">
+                  <span style="color:#fff;font-size:16px;">🌐</span></div>
+                <div style="font-size:8px;color:#64748b;font-weight:600;">Internet</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Footer: QR + Signatures -->
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:20px;padding-top:16px;border-top:2px solid #e2e8f0;gap:16px;">
+            <!-- QR -->
+            <div style="text-align:center;flex-shrink:0;">
+              <img src="${qrUrl(verifyUrl,160)}" width="100" height="100" style="border:2px solid #e2e8f0;border-radius:8px;display:block;"/>
+              <div style="font-size:8.5px;color:#94a3b8;margin-top:4px;font-weight:600;">Scan to Verify Online</div>
+              <div style="font-size:7px;color:#c9a84c;font-weight:700;margin-top:1px;">${certId}</div>
+            </div>
+            <!-- Signature 1 -->
+            <div style="text-align:center;flex:1;">
+              <div style="height:40px;border-bottom:1.5px solid #1a2744;margin:0 auto 6px;width:130px;"></div>
+              <div style="font-size:11px;color:#1a2744;font-weight:800;">Centre Director</div>
+              <div style="font-size:9.5px;color:#94a3b8;">Computech CEC</div>
+            </div>
+            <!-- Signature 2 -->
+            <div style="text-align:center;flex:1;">
+              <div style="height:40px;border-bottom:1.5px solid #1a2744;margin:0 auto 6px;width:130px;"></div>
+              <div style="font-size:11px;color:#1a2744;font-weight:800;">Course Instructor</div>
+              <div style="font-size:9.5px;color:#94a3b8;">${esc(a.course)}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- GOLD BOTTOM STRIP -->
+        <div style="background:linear-gradient(135deg,#0a1628,#1a2744,#0d1f3c);padding:8px 36px;display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:8.5px;color:rgba(255,255,255,.4);letter-spacing:1px;">COMPUTECH COMPUTER EDUCATION CENTER · EST. 1999</div>
+          <div style="font-size:8.5px;color:#c9a84c;font-weight:700;letter-spacing:1px;">LEARN · BELIEVE · ACHIEVE</div>
+        </div>
+
       </div>
     </div>
   </div>`;
@@ -2095,25 +2524,22 @@ function buildCertHTML(id){
 
 function printCert(){
   const el=document.getElementById("certificate-doc");if(!el)return;
-  const w=window.open("","_blank","width=900,height=700");
-  w.document.write(`<!DOCTYPE html><html><head><title>Certificate</title><style>
-  *{margin:0;padding:0;box-sizing:border-box;}
-  body{padding:30px;font-family:'Segoe UI',sans-serif;background:#fff;}
-  .certificate{border:2px solid #c9a84c;border-radius:4px;padding:36px;position:relative;max-width:800px;margin:0 auto;}
-  .cert-corner{position:absolute;width:46px;height:46px;border:2px solid #c9a84c;border-radius:3px;opacity:.5;}
-  .cert-corner.tl{top:8px;left:8px;}.cert-corner.tr{top:8px;right:8px;}.cert-corner.bl{bottom:8px;left:8px;}.cert-corner.br{bottom:8px;right:8px;}
-  .cert-inner{border:1px dashed #c9a84c55;padding:24px;}
-  .cert-logo-icon{width:52px;height:52px;border-radius:11px;background:linear-gradient(135deg,#3b82f6,#6366f1);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:#fff;}
-  .cert-iso{margin-left:auto;background:#1a2744;color:#fff;border-radius:7px;padding:5px 10px;text-align:center;font-size:8.5px;font-weight:700;letter-spacing:.5px;border:2px solid #c9a84c;}
-  .cert-detail-item{background:#f8fafc;border-radius:8px;padding:9px 12px;border:1px solid #e2e8f0;}
-  .cert-details-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0;}
-  .cert-name-block{text-align:center;margin:14px 0;padding:10px 0;border-top:1px solid #c9a84c44;border-bottom:1px solid #c9a84c44;}
-  .cert-footer{display:flex;align-items:flex-end;justify-content:space-between;margin-top:20px;padding-top:14px;border-top:1px solid #c9a84c44;}
-  .cert-sig{text-align:center;flex:1;}
-  .cert-sig-line{width:110px;height:1px;background:#1a2744;margin:0 auto;}
-  @media print{body{padding:0;}}
-  </style></head><body>${el.outerHTML}</body></html>`);
-  w.document.close();setTimeout(()=>w.print(),600);
+  const w=window.open("","_blank","width=1000,height=750");
+  w.document.write(`<!DOCTYPE html><html><head><title>Certificate - Computech CEC</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:'Segoe UI',sans-serif;background:#fff;padding:20px;}
+    @page{size:A4 landscape;margin:10mm;}
+    @media print{body{padding:0;} .no-print{display:none;}}
+  </style></head>
+  <body>
+    <div class="no-print" style="text-align:center;margin-bottom:20px;">
+      <button onclick="window.print()" style="background:#1a2744;color:#fff;border:none;border-radius:10px;padding:12px 32px;font-size:15px;font-weight:700;cursor:pointer;margin-right:10px;">🖨 Print Certificate</button>
+      <button onclick="window.close()" style="background:#f1f5f9;color:#374151;border:none;border-radius:10px;padding:12px 32px;font-size:15px;font-weight:700;cursor:pointer;">Close</button>
+    </div>
+    ${el.outerHTML}
+  </body></html>`);
+  w.document.close();
 }
 
 // ══════════════════════════════════════════════════
@@ -2416,7 +2842,7 @@ async function doBackup(){
     version:2,
     exportedAt:new Date().toISOString(),
     exportedBy:currentUser.name,
-    data:{users:USERS,courses:COURSES,enquiries:ENQUIRIES,admissions:ADMISSIONS,attendance:ATTENDANCE,irregular_state:IRREGULAR_STATE}
+    data:{users:USERS,courses:COURSES,enquiries:ENQUIRIES,admissions:ADMISSIONS,attendance:ATTENDANCE,irregular_state:IRREGULAR_STATE,admission_requests:ADM_REQUESTS}
   };
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);
@@ -2468,10 +2894,11 @@ async function doRestore(){
     (d.enquiries||[]).forEach(e=>b2.set(db.collection('enquiries').doc(String(e.id)),JSON.parse(JSON.stringify(e))));
     await b2.commit();
     for(const a of (d.attendance||[])){await fbSet('attendance',a.enrollNo+'_'+a.date,a);}
+    for(const r of (d.admission_requests||[])){await fbSet('admission_requests',r.id,r);}
     // Update local state
     USERS=d.users||USERS;COURSES=d.courses||COURSES;
     ENQUIRIES=d.enquiries||ENQUIRIES;ADMISSIONS=d.admissions||ADMISSIONS;
-    ATTENDANCE=d.attendance||ATTENDANCE;IRREGULAR_STATE=d.irregular_state||IRREGULAR_STATE;
+    ADM_REQUESTS=d.admission_requests||ADM_REQUESTS;ATTENDANCE=d.attendance||ATTENDANCE;IRREGULAR_STATE=d.irregular_state||IRREGULAR_STATE;
     populateCourseSelects();buildNav();
     alert('✅ Restore complete! All data has been restored successfully.');
     renderBackup();
@@ -2620,6 +3047,41 @@ function checkPublicForm(){
   const params=new URLSearchParams(window.location.search);
   if(params.get('enquiry')==='1') launchPublicEnquiry();
   else if(params.get('admission')==='1') launchPublicAdmission();
+  else if(params.get('verify')) launchCertVerify(params.get('verify'));
+}
+
+function launchCertVerify(certId){
+  // Show verification page without login
+  document.getElementById('fb-loader').style.display='none';
+  document.getElementById('login-screen').style.display='none';
+  // Load cert from Firebase and show
+  db.collection('certificates').doc(certId).get().then(doc=>{
+    const body=document.body;
+    const div=document.createElement('div');
+    div.style.cssText='position:fixed;inset:0;background:linear-gradient(135deg,#0f172a,#1e3a5f);z-index:99999;overflow-y:auto;display:flex;align-items:center;justify-content:center;padding:20px;';
+    if(doc.exists){
+      const d=doc.data();
+      div.innerHTML=`<div style="background:#fff;border-radius:20px;padding:32px;max-width:500px;width:100%;text-align:center;font-family:'Segoe UI',sans-serif;">
+        <div style="font-size:56px;margin-bottom:12px;">✅</div>
+        <h2 style="font-size:22px;font-weight:900;color:#0f172a;margin-bottom:6px;">Certificate Verified!</h2>
+        <p style="color:#64748b;font-size:13px;margin-bottom:20px;">This is a genuine certificate issued by Computech CEC</p>
+        <div style="background:#f8fafc;border-radius:12px;padding:18px;text-align:left;border:1px solid #e2e8f0;">
+          ${[['Certificate ID',d.certId],['Student Name',d.name],['Course',d.course],['Issue Date',d.issueDate],['App No',d.enrollNo],['Status','✅ VALID & AUTHENTIC']].map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #f1f5f9;font-size:13px;"><span style="color:#64748b;font-weight:600;">${k}</span><span style="font-weight:700;color:#0f172a;">${v}</span></div>`).join('')}
+        </div>
+        <div style="margin-top:16px;font-size:11px;color:#94a3b8;">Computech Computer Education Center · EST. 1999 · ISO 9001:2015</div>
+      </div>`;
+    } else {
+      div.innerHTML=`<div style="background:#fff;border-radius:20px;padding:32px;max-width:400px;width:100%;text-align:center;font-family:'Segoe UI',sans-serif;">
+        <div style="font-size:56px;margin-bottom:12px;">❌</div>
+        <h2 style="font-size:20px;font-weight:900;color:#dc2626;">Certificate Not Found</h2>
+        <p style="color:#64748b;font-size:13px;margin-top:8px;">This certificate ID is invalid or has been revoked.</p>
+        <div style="margin-top:16px;font-size:11px;color:#94a3b8;">Computech Computer Education Center</div>
+      </div>`;
+    }
+    body.appendChild(div);
+  }).catch(()=>{
+    document.getElementById('login-screen').style.display='flex';
+  });
 }
 
 function exitPublicForm(){
@@ -2736,117 +3198,208 @@ function launchPublicAdmission(){
 }
 
 function _renderAdmForm(prefill){
-  const courseOpts=COURSES.map(c=>`<option value="${c.name}" data-fee="${c.fee}">${c.name} — ₹${c.fee.toLocaleString('en-IN')}</option>`).join('');
-  const batchOpts=BATCHES.filter(b=>b.active).map(b=>`<option value="${b.name}">${b.name} (${b.time})</option>`).join('');
+  const courseOpts=COURSES.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+  const batchOpts=BATCHES.filter(b=>b.active).map(b=>`<option value="${esc(b.name)}">${esc(b.name)} (${esc(b.time)})</option>`).join('');
+  const pv=prefill||{};
   document.getElementById('pf-body').innerHTML=`
   <div class="pf-card">
-    <div class="pf-section">Personal Details</div>
+    <div class="pf-section">Student Details</div>
     <div class="pf-grid">
-      <div class="pf-field"><label>Full Name <span class="pf-required">*</span></label><input id="pf-aname" type="text" placeholder="Student full name" value="${prefill?.name||''}"/></div>
-      <div class="pf-field"><label>Phone Number <span class="pf-required">*</span></label><input id="pf-aphone" type="tel" placeholder="10-digit mobile" maxlength="10" value="${prefill?.phone||''}"/></div>
+      <div class="pf-field"><label>Full Name <span class="pf-required">*</span></label><input id="pf-aname" type="text" placeholder="Student full name" value="${esc(pv.name)}"/></div>
+      <div class="pf-field"><label>Mobile Number <span class="pf-required">*</span></label><input id="pf-aphone" type="tel" placeholder="10-digit mobile" maxlength="10" value="${esc(pv.phone)}"/></div>
     </div>
     <div class="pf-grid" style="margin-top:12px;">
-      <div class="pf-field"><label>Date of Birth</label><input id="pf-adob" type="date" value="${prefill?.dob||''}"/></div>
-      <div class="pf-field"><label>Admission Date</label><input id="pf-adate" type="date" value="${todayStr()}"/></div>
+      <div class="pf-field"><label>Gender <span class="pf-required">*</span></label><select id="pf-agender"><option value="">-- Select --</option><option>Male</option><option>Female</option><option>Other</option></select></div>
+      <div class="pf-field"><label>Date of Birth</label><input id="pf-adob" type="date" value="${esc(pv.dob)}"/></div>
+    </div>
+    <div class="pf-grid" style="margin-top:12px;">
+      <div class="pf-field"><label>Email ID</label><input id="pf-aemail" type="email" placeholder="name@email.com"/></div>
+      <div class="pf-field"><label>Educational Qualification</label><input id="pf-aedu" type="text" placeholder="e.g. B.Com, PUC, MBA"/></div>
+    </div>
+    <div class="pf-grid" style="margin-top:12px;">
+      <div class="pf-field"><label>Nationality</label><input id="pf-anat" type="text" value="Indian"/></div>
+      <div class="pf-field"><label>Religion</label><input id="pf-areligion" type="text" placeholder="Optional"/></div>
+    </div>
+    <div class="pf-grid" style="margin-top:12px;">
+      <div class="pf-field"><label>Father / Guardian Name</label><input id="pf-aguardian" type="text" placeholder="Parent or guardian name"/></div>
+      <div class="pf-field"><label>Father / Guardian Mobile</label><input id="pf-aguardianphone" type="tel" maxlength="10" placeholder="10-digit mobile"/></div>
     </div>
     <div class="pf-grid full" style="margin-top:12px;">
-      <div class="pf-field"><label>Full Address</label><input id="pf-aaddress" type="text" placeholder="Home address" value="${prefill?.address||''}"/></div>
+      <div class="pf-field"><label>Full Address</label><input id="pf-aaddress" type="text" placeholder="Home address" value="${esc(pv.address)}"/></div>
     </div>
-    <div class="pf-section">Course & Batch</div>
+    <div class="pf-section">Course &amp; Batch</div>
     <div class="pf-grid">
-      <div class="pf-field"><label>Course <span class="pf-required">*</span></label>
-        <select id="pf-acourse" onchange="_pfFeeUpdate()">${courseOpts}</select></div>
-      <div class="pf-field"><label>Batch <span class="pf-required">*</span></label>
+      <div class="pf-field"><label>Course <span class="pf-required">*</span></label><select id="pf-acourse">${courseOpts}</select></div>
+      <div class="pf-field"><label>Second Course (optional)</label><select id="pf-acourse2"><option value="">-- None --</option>${courseOpts}</select></div>
+    </div>
+    <div class="pf-grid full" style="margin-top:12px;">
+      <div class="pf-field"><label>Preferred Batch ${batchOpts?'<span class="pf-required">*</span>':''}</label>
         <select id="pf-abatch"><option value="">-- Select Batch --</option>${batchOpts}</select></div>
     </div>
-    <div class="pf-section">Fee Details</div>
-    <div class="pf-grid">
-      <div class="pf-field"><label>Total Course Fee (₹)</label><input id="pf-afee" type="number" placeholder="0" oninput="_pfFeeCalc()"/></div>
-      <div class="pf-field"><label>Amount Paid Now (₹)</label><input id="pf-apaid" type="number" placeholder="0" oninput="_pfFeeCalc()"/></div>
-    </div>
-    <div id="pf-abaldisp" style="background:#f8fafc;border-radius:10px;padding:12px 16px;margin-top:10px;font-size:14px;font-weight:700;color:#374151;border:1px solid #e2e8f0;">Balance: ₹0</div>
-    <div class="pf-grid full" style="margin-top:12px;">
-      <div class="pf-field"><label>Fee Due Date</label><input id="pf-adue" type="date"/></div>
-    </div>
+    <p style="font-size:12px;color:#64748b;margin-top:14px;line-height:1.5;">ℹ️ Fees, application number and receipt are handled by our office after your form is reviewed and approved.</p>
   </div>
-  <button class="pf-submit" onclick="submitPublicAdmission()">📝 Submit Admission</button>
+  <button class="pf-submit" onclick="submitPublicAdmission()">📝 Submit Admission Form</button>
   <p style="text-align:center;font-size:12px;color:rgba(255,255,255,.4);margin-top:12px;">Your details are safe and will only be used by Computech CEC</p>`;
-  // Pre-fill fee from first course
-  _pfFeeUpdate();
-  if(prefill?.course) document.getElementById('pf-acourse').value=prefill.course;
-  if(prefill?.batch) document.getElementById('pf-abatch').value=prefill.batch;
-  _pfFeeUpdate();
-}
-
-function _pfFeeUpdate(){
-  const sel=document.getElementById('pf-acourse');
-  if(!sel)return;
-  const opt=sel.options[sel.selectedIndex];
-  if(opt&&opt.dataset.fee) document.getElementById('pf-afee').value=opt.dataset.fee;
-  _pfFeeCalc();
-}
-function _pfFeeCalc(){
-  const fee=Number(document.getElementById('pf-afee').value)||0;
-  const paid=Number(document.getElementById('pf-apaid').value)||0;
-  const bal=Math.max(0,fee-paid);
-  const el=document.getElementById('pf-abaldisp');
-  if(el){el.textContent=bal<=0?'✅ Fully Paid':'Balance Due: ₹'+bal.toLocaleString('en-IN');el.style.color=bal<=0?'#16a34a':'#dc2626';}
+  if(pv.course) document.getElementById('pf-acourse').value=pv.course;
+  if(pv.batch) document.getElementById('pf-abatch').value=pv.batch;
 }
 
 async function submitPublicAdmission(){
-  const name=document.getElementById('pf-aname').value.trim();
-  const phone=document.getElementById('pf-aphone').value.trim();
-  const course=document.getElementById('pf-acourse').value;
-  const batch=document.getElementById('pf-abatch').value;
+  const g=id=>(document.getElementById(id)?.value||'').trim();
+  const name=g('pf-aname'), phone=g('pf-aphone'), course=g('pf-acourse'), batch=g('pf-abatch'), gender=g('pf-agender');
   if(!name){alert('Please enter student name.');return;}
-  if(!phone||phone.length<10){alert('Please enter a valid 10-digit phone number.');return;}
-  if(!batch){alert('Please select a batch.');return;}
+  if(!/^\d{10}$/.test(phone)){alert('Please enter a valid 10-digit mobile number.');return;}
+  if(!gender){alert('Please select gender.');return;}
+  if(!course){alert('Please select a course.');return;}
+  if(!batch&&BATCHES.some(b=>b.active)){alert('Please select a batch.');return;}
   const btn=document.querySelector('.pf-submit');
   btn.disabled=true; btn.textContent='Submitting…';
   try{
-    const yr=new Date().getFullYear();
-    const num=String(ADMISSIONS.length+1).padStart(3,'0');
-    const enrollNo=`CCE-${yr}-${num}`;
-    const fee=Number(document.getElementById('pf-afee').value)||0;
-    const paid=Number(document.getElementById('pf-apaid').value)||0;
-    const balance=Math.max(0,fee-paid);
-    const adm={
-      id:Date.now(), enrollNo, date:document.getElementById('pf-adate').value||todayStr(),
-      name, phone, dob:document.getElementById('pf-adob').value,
-      address:document.getElementById('pf-aaddress').value.trim(),
-      course, batch, fee, paid, balance,
-      dueDate:document.getElementById('pf-adue').value, status:'Active',
-      _fromPublic:true
+    const req={
+      id:Date.now(), submittedAt:new Date().toISOString(), status:'Pending',
+      name, phone, gender, dob:g('pf-adob'), email:g('pf-aemail'), education:g('pf-aedu'),
+      nationality:g('pf-anat')||'Indian', religion:g('pf-areligion'),
+      guardian:g('pf-aguardian'), guardianPhone:g('pf-aguardianphone'), address:g('pf-aaddress'),
+      course, course2:g('pf-acourse2')===course?'':g('pf-acourse2'), batch
     };
-    await db.collection('admissions').doc(String(adm.id)).set(JSON.parse(JSON.stringify(adm)));
-    ADMISSIONS.push(adm);
-    // Mark any matching enquiry as Converted
-    ENQUIRIES.filter(e=>e.phone===phone).forEach(e=>{
-      const upd={...e,status:'Converted'};
-      ENQUIRIES=ENQUIRIES.map(x=>x.id===e.id?upd:x);
-      db.collection('enquiries').doc(String(e.id)).set(JSON.parse(JSON.stringify(upd)));
-    });
-    if(currentUser) buildNav(); // Only update nav if admin is logged in
+    await db.collection('admission_requests').doc(String(req.id)).set(JSON.parse(JSON.stringify(req)));
+    if(typeof currentUser!=='undefined'&&currentUser){ADM_REQUESTS.push(req);buildNav();}
     document.getElementById('pf-body').innerHTML=`
     <div class="pf-card pf-success">
-      <div class="big-icon">🎓</div>
-      <h2>Admission Confirmed!</h2>
-      <p>Welcome to Computech CEC, <b>${esc(name)}</b>!<br/>
-         Your Application Number is<br/>
-         <span style="font-size:22px;font-weight:900;color:#3b82f6;">${enrollNo}</span><br/>
-         <span style="font-size:13px;color:#64748b;">Course: ${esc(course)} · Batch: ${esc(batch)}</span></p>
-      <button class="wa-btn" onclick="window.open('https://wa.me/?text='+encodeURIComponent('Hi! I just completed my admission at Computech CEC.\nApp No: ${enrollNo}\nCourse: ${esc(course)}\nBatch: ${esc(batch)}'),'_blank')">
-        💬 Share on WhatsApp
-      </button>
+      <div class="big-icon">✅</div>
+      <h2>Form Submitted!</h2>
+      <p>Thank you <b>${esc(name)}</b>!<br/>Your admission form for <b>${esc(course)}</b> has been received.<br/>
+         Our team will review it and contact you on <b>${esc(phone)}</b> to confirm your admission and fees.</p>
       <button onclick="document.getElementById('public-form').classList.remove('active');history.replaceState(null,'',window.location.pathname);" style="width:100%;padding:12px;background:#f1f5f9;border:none;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;color:#374151;margin-top:8px;">✓ Done</button>
     </div>`;
   }catch(e){
-    btn.disabled=false; btn.textContent='📝 Submit Admission';
-    const msg=e.code==='permission-denied'?
-      '🔒 Permission denied by Firebase.\n\nAsk admin to go to Firebase Console → Firestore → Rules → change "if false" to "if true" → Publish.':
-      'Failed to submit: '+e.message;
-    alert(msg);
+    btn.disabled=false; btn.textContent='📝 Submit Admission Form';
+    alert(e.code==='permission-denied'?
+      '🔒 Permission denied by Firebase.\n\nAsk admin to open Firebase Console → Firestore → Rules → set "if true" → Publish.':
+      'Failed to submit: '+e.message);
   }
+}
+
+// ══════════════════════════════════════════════════
+// ADMISSION APPROVALS (admin / manager)
+// ══════════════════════════════════════════════════
+let apprFilter="Pending", apprId=null;
+async function renderApprovals(){
+  document.getElementById('content').innerHTML='<div style="padding:40px;text-align:center;color:#94a3b8;">Loading submitted forms…</div>';
+  const fresh=await fbAll('admission_requests');
+  ADM_REQUESTS=fresh.map(x=>({..._s(x),id:_n(x.id)}));
+  buildNav();_renderApprovals();
+}
+function _renderApprovals(){
+  const cnt=st=>ADM_REQUESTS.filter(r=>r.status===st).length;
+  const list=ADM_REQUESTS.filter(r=>r.status===apprFilter).sort((a,b)=>b.id-a.id);
+  const cards=list.map(r=>{
+    const when=r.submittedAt?new Date(r.submittedAt).toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+    const row=(k,v)=>v?`<div><span style="color:#94a3b8;">${k}:</span> <b>${esc(v)}</b></div>`:'';
+    let actions='';
+    if(r.status==='Pending') actions=`<button class="btn btn-primary" style="font-size:13px;" onclick="openApprove(${r.id})">✅ Approve &amp; Admit</button>
+      <button class="btn-sm bsm-wa" onclick="waReq(${r.id})">💬</button>
+      <button class="btn-sm bsm-red" onclick="rejectReq(${r.id})">Reject</button>`;
+    else actions=`${r.status==='Approved'?`<span class="badge bg-green">App No: ${esc(r.enrollNo||'')}</span>`:''}
+      <button class="btn-sm bsm-red" onclick="deleteReq(${r.id})">Delete</button>`;
+    return `<div class="card" style="padding:16px 18px;margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start;">
+        <div><div style="font-size:16px;font-weight:800;color:#0f172a;">${esc(r.name)}</div>
+          <div style="font-size:12px;color:#64748b;margin-top:2px;">📞 ${esc(r.phone)} · Submitted ${when}</div></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">${actions}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 18px;font-size:12px;margin-top:12px;">
+        ${row('Course',r.course+(r.course2?' + '+r.course2:''))}${row('Batch',r.batch)}${row('Gender',r.gender)}${row('DOB',r.dob?fmtDate(r.dob):'')}
+        ${row('Email',r.email)}${row('Education',r.education)}${row('Guardian',r.guardian+(r.guardianPhone?' · '+r.guardianPhone:''))}
+        ${row('Nationality',r.nationality)}${row('Religion',r.religion)}${row('Address',r.address)}
+      </div></div>`;
+  }).join('')||`<div class="card" style="padding:40px;text-align:center;color:#94a3b8;">No ${apprFilter.toLowerCase()} forms.</div>`;
+  document.getElementById('content').innerHTML=`
+  <div class="page-head" style="flex-wrap:wrap;gap:10px;">
+    <div><h1 class="page-title">Admission Approvals</h1><p class="page-sub">Online forms submitted by students — review, add App No, receipt &amp; fees, then approve</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn" style="background:#25d366;color:#fff;font-size:13px;" onclick="shareAdmissionWA()">💬 Share Form Link</button>
+      <button class="btn" style="background:#6366f1;color:#fff;font-size:13px;" onclick="showFormQR('admission')">🔲 Admission QR</button>
+      <button class="btn btn-outline" style="font-size:13px;" onclick="renderApprovals()">🔄 Refresh</button>
+    </div>
+  </div>
+  <div class="filter-bar">${['Pending','Approved','Rejected'].map(s=>`<button class="filter-btn ${apprFilter===s?'active':''}" onclick="apprFilter='${s}';_renderApprovals();">${s} (${cnt(s)})</button>`).join('')}</div>
+  ${cards}`;
+}
+function _nextAppNum(){
+  let mx=0;ADMISSIONS.forEach(a=>{const m=/^CCE-2026-(\d+)$/.exec(a.enrollNo||'');if(m)mx=Math.max(mx,Number(m[1]));});
+  return String(mx+1).padStart(3,'0');
+}
+function openApprove(id){
+  const r=ADM_REQUESTS.find(x=>x.id===id);if(!r)return;apprId=id;
+  document.getElementById('ap-summary').innerHTML=`<b style="font-size:15px;">${esc(r.name)}</b> · 📞 ${esc(r.phone)}<br/><span style="color:#64748b;">${esc(r.gender)}${r.dob?' · DOB '+fmtDate(r.dob):''}${r.education?' · '+esc(r.education):''}${r.guardian?' · Guardian: '+esc(r.guardian):''}</span>`;
+  const opts=COURSES.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+  document.getElementById('ap-course').innerHTML=opts;
+  document.getElementById('ap-course2').innerHTML='<option value="">-- None --</option>'+opts;
+  document.getElementById('ap-batch').innerHTML='<option value="">-- Select Batch --</option>'+BATCHES.filter(b=>b.active).map(b=>`<option value="${esc(b.name)}">${esc(b.name)} (${esc(b.time)})</option>`).join('');
+  document.getElementById('ap-course').value=r.course;
+  document.getElementById('ap-course2').value=r.course2||'';
+  document.getElementById('ap-batch').value=r.batch||'';
+  document.getElementById('ap-date').value=todayStr();
+  document.getElementById('ap-num').value=_nextAppNum();
+  document.getElementById('ap-receipt').value='';
+  document.getElementById('ap-appfee').value=100;
+  document.getElementById('ap-discount').value=0;
+  document.getElementById('ap-paid').value=0;
+  document.getElementById('ap-mode').value='Cash';
+  document.getElementById('ap-due').value='';
+  apprCourseChange();openModal('modal-approve');
+}
+function apprCourseChange(){
+  const c1=COURSES.find(c=>c.name===document.getElementById('ap-course').value);
+  const c2=COURSES.find(c=>c.name===document.getElementById('ap-course2').value);
+  document.getElementById('ap-fee').value=(c1?c1.fee:0)+(c2?c2.fee:0)||'';
+  apprCalc();
+}
+function apprCalc(){
+  const fee=Number(document.getElementById('ap-fee').value)||0, app=Number(document.getElementById('ap-appfee').value)||0;
+  const disc=Number(document.getElementById('ap-discount').value)||0, paid=Number(document.getElementById('ap-paid').value)||0;
+  const total=Math.max(0,fee+app-disc), bal=Math.max(0,total-paid);
+  document.getElementById('ap-total').textContent=fmt(total);
+  const b=document.getElementById('ap-bal');b.textContent=bal<=0?'✓ FULLY PAID':fmt(bal);b.style.color=bal<=0?'#16a34a':'#dc2626';
+}
+function approveRequest(){
+  const r=ADM_REQUESTS.find(x=>x.id===apprId);if(!r)return;
+  const numIn=document.getElementById('ap-num').value.trim();
+  if(!numIn){alert('Please enter the Application Number.');return;}
+  const enrollNo='CCE-2026-'+String(numIn).padStart(3,'0');
+  if(ADMISSIONS.some(a=>a.enrollNo===enrollNo)){alert('Application No '+enrollNo+' is already used by another student. Please enter a different number.');return;}
+  const batch=document.getElementById('ap-batch').value;
+  if(!batch&&BATCHES.some(b=>b.active)){alert('Please select a batch.');return;}
+  const fee=Number(document.getElementById('ap-fee').value)||0, appFee=Number(document.getElementById('ap-appfee').value)||0;
+  const discount=Number(document.getElementById('ap-discount').value)||0, paid=Number(document.getElementById('ap-paid').value)||0;
+  const totalFee=Math.max(0,fee+appFee-discount), balance=Math.max(0,totalFee-paid);
+  const receiptNo=document.getElementById('ap-receipt').value.trim();
+  if(paid>0&&!receiptNo&&!confirm('No receipt number entered. Continue and auto-generate one?'))return;
+  const id=Date.now();
+  const adm={id,enrollNo,date:document.getElementById('ap-date').value||todayStr(),name:r.name,phone:r.phone,
+    dob:r.dob||'',gender:r.gender||'',email:r.email||'',nationality:r.nationality||'Indian',religion:r.religion||'',education:r.education||'',
+    guardian:r.guardian||'',guardianPhone:r.guardianPhone||'',address:r.address||'',
+    course:document.getElementById('ap-course').value,batch,appFee,discount,course2:document.getElementById('ap-course2').value,
+    courseFee:fee,paymentMode:document.getElementById('ap-mode').value,fee:totalFee,paid,balance,
+    dueDate:document.getElementById('ap-due').value,status:'Active',receiptNo:receiptNo||'',_fromPublic:true};
+  ADMISSIONS.push(adm);fbSet('admissions',id,adm);
+  const upd={...r,status:'Approved',enrollNo,admissionId:id,approvedBy:currentUser.name,approvedAt:new Date().toISOString()};
+  ADM_REQUESTS=ADM_REQUESTS.map(x=>x.id===r.id?upd:x);fbSet('admission_requests',r.id,upd);
+  ENQUIRIES.filter(e=>e.phone===r.phone&&e.status!=='Converted').forEach(e=>{const u={...e,status:'Converted'};ENQUIRIES=ENQUIRIES.map(x=>x.id===e.id?u:x);fbSet('enquiries',e.id,u);});
+  closeModal('modal-approve');buildNav();_renderApprovals();
+  if(paid>0){_receiptNoOverride=receiptNo||null;generateReceipt(id,paid);}
+  else alert('✅ '+r.name+' admitted with App No '+enrollNo+'.');
+}
+function waReq(id){const r=ADM_REQUESTS.find(x=>x.id===id);if(r)window.open(waUrl(r.phone,'Hi '+r.name+', this is Computech CEC. We received your admission form for '+r.course+'.'),'_blank');}
+function rejectReq(id){
+  const r=ADM_REQUESTS.find(x=>x.id===id);if(!r||!confirm('Reject the form from '+r.name+'?'))return;
+  const upd={...r,status:'Rejected',approvedBy:currentUser.name,approvedAt:new Date().toISOString()};
+  ADM_REQUESTS=ADM_REQUESTS.map(x=>x.id===id?upd:x);fbSet('admission_requests',id,upd);buildNav();_renderApprovals();
+}
+function deleteReq(id){
+  if(!confirm('Delete this record permanently?'))return;
+  ADM_REQUESTS=ADM_REQUESTS.filter(x=>x.id!==id);fbDel('admission_requests',id);buildNav();_renderApprovals();
 }
 
 // ─── SHARE LINKS ──────────────────────────────────────────
